@@ -1,0 +1,85 @@
+<html>
+  <head>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+    integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY="
+    crossorigin=""/>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.css"
+    crossorigin=""/>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.4.1/dist/MarkerCluster.Default.css"
+    crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+     integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo="
+     crossorigin=""></script>
+    <script src="https://unpkg.com/leaflet.markercluster@1.4.1/dist/leaflet.markercluster.js"></script>
+    <style>
+    div,input,button {
+      margin: 10px;
+    }
+    #map {
+      height: 800px;
+      width: 800px;
+    }
+    #data {
+      height: 400px;
+      width: 800px;
+    }
+    </style>
+  </head>
+  <body>
+    <h3>Search postal codes</h3>
+    <div>
+      <input id="postalCode" type="text" placeholder="Enter postal code"><br/>
+      <input id="radius" type="numeric" min="1" placeholder="Enter radius in km"><br/>
+      <input id="country" type="text" placeholder="Enter country code ISO2 uppercase"><br/>
+      <input id="crossCountry" type="checkbox" value="crossCountry">Cross country<br/>
+      <input id="allowed_countries" type="text" placeholder="Enter comma separated allowed countries ISO2 uppercase"><br/>
+      <button onclick="searchPostalCode()">Search</button>
+    </div>
+    <div id="map"></div>
+    <div id="fetch_time"></div>
+    <div><textarea id="data" disabled></textarea></div>
+    <script>
+      var map = L.map('map').setView([51.505, -0.09], 13);
+      var tileLayer = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        maxZoom: 19,
+        attribution: '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+    }).addTo(map);
+    function searchPostalCode() {
+      var postalCode = document.getElementById('postalCode').value;
+      var radius = document.getElementById('radius').value;
+      var country = document.getElementById('country').value;
+      var crossCountry = document.getElementById('crossCountry').checked;
+      var allowedCountries = country;
+      if (crossCountry) {
+        allowedCountries = document.getElementById('allowed_countries').value;
+      }
+      var url = `/postal_codes?postcode=${postalCode}&radius=${radius}&country=${country}&allowed_countries=${allowedCountries}`;
+      fetch(url)
+        .then(response => response.json())
+        .then(data => {
+          map.eachLayer((layer) => {
+            if (layer != tileLayer) {
+              layer.remove();
+            }
+          });
+          document.getElementById('fetch_time').innerText = `Fetch time: ${data.elapsed_time_ms} ms`;
+          document.getElementById('data').innerText = JSON.stringify(data.data.map(({postal_code}) => postal_code), null, 2);
+          const latitude = data.center_lat;
+          const longitude = data.center_lon;
+          var circle = L.circle([latitude, longitude], {
+            color: 'red',
+            fillColor: '#f03',
+            fillOpacity: 0.5,
+            radius: radius * 1000
+          }).addTo(map);
+          map.setView([latitude, longitude], 8);
+          var markers = L.markerClusterGroup();
+          data.data.forEach((item) => {
+            markers.addLayer(L.marker([item.latitude, item.longitude]).bindPopup("<strong>" + item.postal_code + "</strong><br>" + item.city + "<br>" + item.country));
+          });
+          map.addLayer(markers);
+        });
+    }
+    </script>
+  </body>
+</html>
